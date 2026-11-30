@@ -470,9 +470,9 @@ with st.sidebar:
         ladder_clicked = st.button("Build my ladder", type="primary")
 
         if st.button("▶ Load demo student", type="primary"):
-        st.session_state.profile = dict(DEMO_PROFILE)
-        st.session_state.insights = json.loads(json.dumps(DEMO_INSIGHTS))
-        st.rerun()
+            st.session_state.profile = dict(DEMO_PROFILE)
+            st.session_state.insights = json.loads(json.dumps(DEMO_INSIGHTS))
+            st.rerun()
 
     st.divider()
     if st.button("Start a new chat"):
