@@ -144,8 +144,6 @@ textarea, input, [data-baseweb="select"] > div {
 .stAlert { border-radius: 12px; }
 </style>
 """
-</style>
-"""
 
 st.set_page_config(page_title="Asper", page_icon="🎓", layout="centered")
 st.markdown(CSS, unsafe_allow_html=True)
