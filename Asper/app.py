@@ -464,7 +464,40 @@ def skills_spotted_card(ins):
     st.caption("Asper updates these after every reply.")
 
 
-# ---------- Next move (idea 6) ----------
+# ---------- Next move (idea 6) ----------# ---------- Next move (idea 6) ----------
+def go_to_card(title):
+    if title in CARD_TITLES:
+        st.session_state.card_idx = CARD_TITLES.index(title)
+
+
+def next_move():
+    profile, ins = st.session_state.profile, st.session_state.insights
+    if not profile:
+        return ("Set up your profile",
+                "Open My profile in the sidebar and tell Asper about your degree and skills.",
+                None, None)
+    if len(ins["skills"]) < 3:
+        return ("Take the skill quiz", "Tap through six quick statements to build your skill map.",
+                "Skill map", "Go to skill map")
+    if not ins["jobs"]:
+        return ("Check a job match", "Paste a job posting to see how close you are to it.",
+                "Job match", "See job match")
+    return ("Build your 90-day plan", "You have enough data for a step-by-step plan.",
+            "Your progress", "See progress")
+
+
+def render_next_move():
+    title, text, card, button_label = next_move()
+    with st.container(border=True):
+        st.markdown(
+            f"<div style='color:#FFB347;font-size:0.8rem;letter-spacing:0.12em;text-transform:uppercase'>Your next move</div>"
+            f"<div style='font-size:1.4rem;font-weight:800;margin:0.2rem 0'>{title}</div>"
+            f"<div style='color:#A89D8E'>{text}</div>",
+            unsafe_allow_html=True,
+        )
+        if card:
+            st.button(button_label, key="next_move_btn", on_click=go_to_card, args=(card,))
+
 def go_to_card(title):
     if title in CARD_TITLES:
         st.session_state.card_idx = CARD_TITLES.index(title)
