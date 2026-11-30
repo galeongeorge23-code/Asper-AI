@@ -100,7 +100,50 @@ CARD_TITLES = ["Skill map", "Job match", "Your progress"]
 # ---------- Styling ----------
 CSS = """
 <style>
-/* PASTE YOUR CURRENT CSS BLOCK HERE (the one from my last message, without the outer CSS = """ quotes) */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+.stApp, .stMarkdown, .stChatMessage, .stTextInput, .stTextArea,
+.stSelectbox, .stButton, .stExpander, [data-testid="stSidebar"] {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.stApp { background: #14110E; color: #F4EDE2; }
+[data-testid="stSidebar"] { background: #1C1813; border-right: 1px solid #2E2820; }
+#MainMenu, footer { visibility: hidden; }
+
+.asper-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 3rem; font-weight: 800; line-height: 1.1; margin-bottom: 0.2rem;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #FF9F1C, #FFD166);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.asper-tagline {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #BDB2A3; font-size: 1.05rem; margin-bottom: 1.2rem; line-height: 1.5;
+}
+
+.stButton > button {
+    background: #FF9F1C; color: #14110E; border: none; border-radius: 10px;
+    font-weight: 600; transition: background 0.2s ease;
+}
+.stButton > button:hover { background: #FFD166; color: #14110E; border: none; }
+.stButton > button:focus { box-shadow: none; }
+
+[data-testid="stExpander"] {
+    background: #221D17; border: 1px solid #2E2820; border-radius: 12px;
+}
+[data-testid="stChatMessage"] {
+    background: #1F1B16; border: 1px solid #2E2820; border-radius: 14px;
+    padding: 0.9rem 1rem; line-height: 1.6;
+}
+textarea, input, [data-baseweb="select"] > div {
+    background: #221D17 !important; color: #F4EDE2 !important;
+}
+[data-testid="stChatInput"] textarea { background: #1F1B16 !important; }
+.stAlert { border-radius: 12px; }
+</style>
+"""
 </style>
 """
 
