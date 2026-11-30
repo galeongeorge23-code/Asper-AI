@@ -35,13 +35,13 @@ Rules:
 
 GAP_PROMPT = """Compare the user's profile to the job posting below. Respond in this format:
 
-**Skills you already have**
+### ✅ Skills you already have
 - Bullet list, matched to the posting's requirements
 
-**Skills missing (most important first)**
+### 🎯 Skills missing (most important first)
 - Bullet list, each with one sentence on why it matters for this role
 
-**Your 2-week action plan**
+### 🚀 Your 2-week action plan
 1. A concrete step they can finish in a few days
 2. A second step (e.g. a free course, a mini project, or a portfolio item)
 3. A third step (e.g. apply to specific entry-level roles, or message someone in the field)
@@ -58,16 +58,17 @@ Job posting (if any): {posting}
 
 Respond in this format:
 
-**Days 1-30: Learn and prepare**
+### 📘 Days 1-30: Learn and prepare
 - 3 specific actions, each with a measurable finish line (e.g. "complete 10 SQL practice problems")
 
-**Days 31-60: Build proof**
+### 🛠️ Days 31-60: Build proof
 - 3 specific actions, such as a mini project, portfolio item, or informational interview
 
-**Days 61-90: Apply and connect**
+### 🤝 Days 61-90: Apply and connect
 - 3 specific actions, such as applying to a set number of roles or following up with contacts
 
-**Milestone check:** one sentence on what success looks like at day 90.
+### 🏁 Milestone check
+One sentence on what success looks like at day 90.
 
 Base the steps on the user's profile where it's relevant. Keep it under 350 words.
 """
@@ -79,10 +80,17 @@ Goal in 5 years: {g5}
 What matters to them: {values}
 
 Respond in this format:
-**1 year:** the entry step, with 2 specific actions
-**3 years:** the next step up, with 2 specific actions
-**5 years:** the target role, with 2 specific actions
-**Reality check:** one sentence on what could change the path.
+### 🪜 1 year
+The entry step, with 2 specific actions
+
+### 📈 3 years
+The next step up, with 2 specific actions
+
+### 🏆 5 years
+The target role, with 2 specific actions
+
+### ⚠️ Reality check
+One sentence on what could change the path.
 Keep it under 250 words. Use plain language."""
 
 EXTRACT_PROMPT = """Read the profile and conversation below. Return ONLY a JSON object, with no other text, in this shape:
@@ -96,6 +104,22 @@ EXAMPLES = [
 ]
 
 CARD_TITLES = ["Next move", "Readiness score", "Skill map", "Job match", "Skills spotted", "Your progress"]
+
+# ---------- Demo data ----------
+DEMO_PROFILE = {
+    "Degree / major": "BS Psychology",
+    "Graduation status": "Just graduated",
+    "Skills": "Excel, survey design, research writing",
+    "Interests": "helping people, data",
+    "Preferred location": "Manila, or remote",
+    "Target career": "Junior data analyst",
+}
+DEMO_INSIGHTS = {
+    "skills": {"Excel": 7, "Survey design": 6, "Research writing": 8,
+               "Data visualization": 4, "Communication": 7},
+    "jobs": {"Junior data analyst": 72, "UX researcher": 64, "HR assistant": 55},
+    "interests": ["Helping people", "Data", "Research"],
+}
 
 CSS = """
 <style>
@@ -175,6 +199,18 @@ textarea, input, [data-baseweb="select"] > div {
     color: #F4EDE2 !important;
 }
 .stApp .asper-tagline { color: #A89D8E !important; }
+/* Chat text formatting */
+[data-testid="stChatMessage"] h3 {
+    color: #FFB347; font-size: 1.1rem; font-weight: 800;
+    margin: 1rem 0 0.4rem; padding-left: 0.6rem;
+    border-left: 3px solid #FF9F1C;
+}
+[data-testid="stChatMessage"] strong { color: #FFD166; font-weight: 700; }
+[data-testid="stChatMessage"] p { margin-bottom: 0.5rem; }
+[data-testid="stChatMessage"] li { margin-bottom: 0.4rem; }
+[data-testid="stChatMessage"] ul li::marker,
+[data-testid="stChatMessage"] ol li::marker { color: #FF9F1C; font-weight: 700; }
+[data-testid="stCaptionContainer"] { color: #8F8576 !important; }
 </style>
 """
 
@@ -310,7 +346,8 @@ def shift_card(step):
 
 
 def go_to_card(title):
-    st.session_state.card_idx = CARD_TITLES.index(title)
+    if title in CARD_TITLES:
+        st.session_state.card_idx = CARD_TITLES.index(title)
 
 
 # ---------- Quiz ----------
@@ -428,31 +465,9 @@ def skills_spotted_card(ins):
 
 
 # ---------- Next move (idea 6) ----------
-def next_move():
-    profile, ins = st.session_state.profile, st.session_state.insights
-    if not profile:
-        return ("Set up your profile", "Tell Asper a bit about your degree and skills so your charts can start.",
-                "My profile", "Open profile")
-    if len(ins["skills"]) < 3:
-        return ("Take the skill quiz", "Tap through six quick statements to build your skill map.",
-                "Skill map", "Go to skill map")
-    if not ins["jobs"]:
-        return ("Check a job match", "Paste a job posting to see how close you are to it.",
-                "Job match", "See job match")
-    return ("Build your 90-day plan", "You have enough data for a step-by-step plan.",
-            "Your progress", "See progress")
-
-
-def render_next_move():
-    title, text, card, button_label = next_move()
-    with st.container(border=True):
-        st.markdown(
-            f"<div style='color:#FFB347;font-size:0.8rem;letter-spacing:0.12em;text-transform:uppercase'>Your next move</div>"
-            f"<div style='font-size:1.4rem;font-weight:800;margin:0.2rem 0'>{title}</div>"
-            f"<div style='color:#A89D8E'>{text}</div>",
-            unsafe_allow_html=True,
-        )
-        st.button(button_label, key="next_move_btn", on_click=go_to_card, args=(card,))
+def go_to_card(title):
+    if title in CARD_TITLES:
+        st.session_state.card_idx = CARD_TITLES.index(title)
 
 
 # ---------- Badges (idea 4) ----------
@@ -596,22 +611,6 @@ with st.sidebar:
             {"role": "assistant", "content": "Fresh start! What would you like to work on?"}
         ]
         st.rerun()
-
-# ---------- Demo data ----------
-DEMO_PROFILE = {
-    "Degree / major": "BS Psychology",
-    "Graduation status": "Just graduated",
-    "Skills": "Excel, survey design, research writing",
-    "Interests": "helping people, data",
-    "Preferred location": "Manila, or remote",
-    "Target career": "Junior data analyst",
-}
-DEMO_INSIGHTS = {
-    "skills": {"Excel": 7, "Survey design": 6, "Research writing": 8,
-               "Data visualization": 4, "Communication": 7},
-    "jobs": {"Junior data analyst": 72, "UX researcher": 64, "HR assistant": 55},
-    "interests": ["Helping people", "Data", "Research"],
-}
 
 # ---------- Chat input and actions ----------
 user_input = st.chat_input("Ask Asper anything about your career...")
