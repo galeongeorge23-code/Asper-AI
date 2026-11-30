@@ -95,7 +95,7 @@ EXAMPLES = [
     "I feel stuck and unsure about my job search",
 ]
 
-CARD_TITLES = ["Skill map", "Job match", "Your progress"]
+CARD_TITLES = ["Readiness score", "Skill map", "Job match", "Skills spotted", "Your progress"]
 
 CHART_CONFIG = {
     "staticPlot": True,        # no zoom, pan, or hover interaction
@@ -336,6 +336,85 @@ def render_cards():
         dots = " ".join("●" if i == idx else "○" for i in range(len(CARD_TITLES)))
         st.markdown(f"<div style='text-align:center;color:#BDB2A3'>{dots}</div>", unsafe_allow_html=True)
 
+DEMO_PROFILE = {
+    "Degree / major": "BS Psychology",
+    "Graduation status": "Just graduated",
+    "Skills": "Excel, survey design, research writing",
+    "Interests": "helping people, data",
+    "Preferred location": "Manila, or remote",
+    "Target career": "Junior data analyst",
+}
+DEMO_INSIGHTS = {
+    "skills": {"Excel": 7, "Survey design": 6, "Research writing": 8,
+               "Data visualization": 4, "Communication": 7},
+    "jobs": {"Junior data analyst": 72, "UX researcher": 64, "HR assistant": 55},
+    "interests": ["Helping people", "Data", "Research"],
+}
+
+
+def readiness_card(ins):
+    skills = list(ins["skills"].values())
+    jobs = list(ins["jobs"].values())
+    if not skills and not jobs:
+        st.info("Your readiness score appears once Asper learns a few of your skills.")
+        return
+    skill_avg = (sum(skills) / len(skills) * 10) if skills else 0
+    best_job = max(jobs) if jobs else 0
+    score = round((skill_avg + best_job) / 2)
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=score,
+        number={"suffix": "%", "font": {"size": 48}},
+        gauge={
+            "axis": {"range": [0, 100]},
+            "bar": {"color": "#FF9F1C"},
+            "steps": [{"range": [0, 40], "color": "#2E2820"},
+                      {"range": [40, 70], "color": "#3A3128"}],
+        },
+    ))
+    st.plotly_chart(style_fig(fig, height=260), use_container_width=True, config=CHART_CONFIG)
+    st.caption("A rough snapshot of how ready you look for your best-matching role. It grows as you chat.")
+
+
+def skills_spotted_card(ins):
+    if not ins["skills"]:
+        st.info("Skills Asper spots in your conversation will appear here.")
+        return
+    chips = " ".join(
+        f"<span style='background:#221D17;border:1px solid #FF9F1C;border-radius:999px;"
+        f"padding:6px 14px;margin:4px;display:inline-block'>{name} · {int(score)}/10</span>"
+        for name, score in ins["skills"].items()
+    )
+    st.markdown(chips, unsafe_allow_html=True)
+    st.caption("Asper updates these after every reply.")
+
+
+def render_cards():
+    ins = st.session_state.insights
+    title = CARD_TITLES[st.session_state.card_idx]
+    with st.container(border=True):
+        left, mid, right = st.columns([1, 6, 1])
+        left.button("‹", on_click=shift_card, args=(-1,), key="prev_card", use_container_width=True)
+        mid.markdown(
+            f"<div style='text-align:center;font-weight:700;font-size:1.2rem'>{title}</div>",
+            unsafe_allow_html=True,
+        )
+        right.button("›", on_click=shift_card, args=(1,), key="next_card", use_container_width=True)
+
+        if title == "Readiness score":
+            readiness_card(ins)
+        elif title == "Skill map":
+            skill_card(ins)
+        elif title == "Job match":
+            job_card(ins)
+        elif title == "Skills spotted":
+            skills_spotted_card(ins)
+        else:
+            progress_card(ins, st.session_state.profile)
+
+        dots = " ".join("●" if i == st.session_state.card_idx else "○" for i in range(len(CARD_TITLES)))
+        st.markdown(f"<div style='text-align:center;color:#BDB2A3'>{dots}</div>", unsafe_allow_html=True)
+
 
 # ---------- Layout ----------
 cards_slot = st.container()  # filled at the end, so it shows fresh data
@@ -389,6 +468,11 @@ with st.sidebar:
         g5 = st.text_input("Goal in 5 years", key="g5", placeholder="e.g. Head of analytics")
         values = st.text_input("What matters to you", key="vals", placeholder="e.g. stability, helping people")
         ladder_clicked = st.button("Build my ladder", type="primary")
+
+        if st.button("▶ Load demo student", type="primary"):
+        st.session_state.profile = dict(DEMO_PROFILE)
+        st.session_state.insights = json.loads(json.dumps(DEMO_INSIGHTS))
+        st.rerun()
 
     st.divider()
     if st.button("Start a new chat"):
