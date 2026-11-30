@@ -161,7 +161,28 @@ textarea, input, [data-baseweb="select"] > div {
     background: #1F1A15; border: 1px solid #2A241C; border-radius: 16px; padding: 0.8rem 1rem;
 }
 [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) > div:last-child {
-    background: rgba(255,159,28,0.12); border-radius: 16px;
+    background: rgba(255,159,28,0.12); border-radius: 16px; padding: 0.8rem 1rem;
+}
+[data-testid="stChatInput"] textarea { background: #1F1A15 !important; }
+
+/* Cards: one soft surface, no nested borders */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #1A1612; border: 1px solid #2A241C !important; border-radius: 18px;
+}
+
+/* Conversation panel */
+[data-testid="stExpander"] details { border-radius: 0; }
+
+.stAlert { border-radius: 12px; }
+
+/* Force readable text on every device */
+.stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1,
+.stApp h2, .stApp h3, .stApp h4, .stApp div[data-testid="stMarkdownContainer"] {
+    color: #F4EDE2 !important;
+}
+.stApp .asper-tagline { color: #A89D8E !important; }
+</style>
+"""
 
 st.set_page_config(page_title="Asper", page_icon="🎓", layout="centered")
 st.markdown(CSS, unsafe_allow_html=True)
