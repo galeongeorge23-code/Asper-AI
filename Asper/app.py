@@ -1,5 +1,7 @@
 import os
+import json
 import streamlit as st
+import plotly.graph_objects as go
 from google import genai
 
 MODEL = "gemini-3.5-flash-lite"  # change here if you need to switch models
@@ -70,57 +72,35 @@ Respond in this format:
 Base the steps on the user's profile where it's relevant. Keep it under 350 words.
 """
 
+LADDER_PROMPT = """Build a career ambition ladder for this person.
+Goal in 1 year: {g1}
+Goal in 3 years: {g3}
+Goal in 5 years: {g5}
+What matters to them: {values}
+
+Respond in this format:
+**1 year:** the entry step, with 2 specific actions
+**3 years:** the next step up, with 2 specific actions
+**5 years:** the target role, with 2 specific actions
+**Reality check:** one sentence on what could change the path.
+Keep it under 250 words. Use plain language."""
+
+EXTRACT_PROMPT = """Read the profile and conversation below. Return ONLY a JSON object, with no other text, in this shape:
+{"skills": {"Skill name": score from 0 to 10}, "job_matches": {"Job title": match percent from 0 to 100}, "interests": ["interest", "..."]}
+Only include things the user actually shared or clearly implied. Use empty values if unknown."""
+
 EXAMPLES = [
-    "I studied a class but I don't know what to do with it",
-    "I want a certain job. Could you tell me where I am missing?",
+    "I studied psychology but I don't know what to do with it",
+    "I want to be a data analyst. What am I missing?",
     "I feel stuck and unsure about my job search",
 ]
 
-# ---------- Styling: dark, with orange and yellow accents ----------
+CARD_TITLES = ["Skill map", "Job match", "Your progress"]
+
+# ---------- Styling ----------
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
-.stApp, .stMarkdown, .stChatMessage, .stTextInput, .stTextArea,
-.stSelectbox, .stButton, .stExpander, [data-testid="stSidebar"] {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-}
-
-.stApp { background: #14110E; color: #F4EDE2; }
-[data-testid="stSidebar"] { background: #1C1813; border-right: 1px solid #2E2820; }
-#MainMenu, footer { visibility: hidden; }
-
-.asper-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 3rem; font-weight: 800; line-height: 1.1; margin-bottom: 0.2rem;
-    letter-spacing: -0.02em;
-    background: linear-gradient(90deg, #FF9F1C, #FFD166);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.asper-tagline {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    color: #BDB2A3; font-size: 1.05rem; margin-bottom: 1.2rem; line-height: 1.5;
-}
-
-.stButton > button {
-    background: #FF9F1C; color: #14110E; border: none; border-radius: 10px;
-    font-weight: 600; transition: background 0.2s ease;
-}
-.stButton > button:hover { background: #FFD166; color: #14110E; border: none; }
-.stButton > button:focus { box-shadow: none; }
-
-[data-testid="stExpander"] {
-    background: #221D17; border: 1px solid #2E2820; border-radius: 12px;
-}
-[data-testid="stChatMessage"] {
-    background: #1F1B16; border: 1px solid #2E2820; border-radius: 14px;
-    padding: 0.9rem 1rem; line-height: 1.6;
-}
-textarea, input, [data-baseweb="select"] > div {
-    background: #221D17 !important; color: #F4EDE2 !important;
-}
-[data-testid="stChatInput"] textarea { background: #1F1B16 !important; }
-.stAlert { border-radius: 12px; }
+/* PASTE YOUR CURRENT CSS BLOCK HERE (the one from my last message, without the outer CSS = """ quotes) */
 </style>
 """
 
@@ -135,18 +115,22 @@ st.markdown(
 )
 
 # ---------- Session state ----------
-if "profile" not in st.session_state:
-    st.session_state.profile = {}
-if "posting" not in st.session_state:
-    st.session_state.posting = ""
-if "messages" not in st.session_state:
-    st.session_state.messages = [
+defaults = {
+    "profile": {},
+    "posting": "",
+    "card_idx": 0,
+    "insights": {"skills": {}, "jobs": {}, "interests": []},
+    "messages": [
         {"role": "assistant", "content": "Hi! I'm Asper. Are you still exploring what to do next, or do you already have a career in mind?"}
-    ]
+    ],
+}
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
+# ---------- Helpers ----------
 def build_system_prompt(profile):
-    """Add the saved profile to Asper's instructions, if one exists."""
     filled = {k: v for k, v in profile.items() if v}
     if not filled:
         return BASE_PROMPT
@@ -158,8 +142,35 @@ def build_system_prompt(profile):
     )
 
 
+def parse_json(text):
+    start, end = text.find("{"), text.rfind("}")
+    return json.loads(text[start:end + 1])
+
+
+def update_insights():
+    """Ask the model for structured data so the chart cards can update."""
+    recent = st.session_state.messages[-12:]
+    convo = "\n".join(f"{m['role']}: {m['content']}" for m in recent)
+    contents = (
+        f"{EXTRACT_PROMPT}\n\nProfile: {json.dumps(st.session_state.profile)}"
+        f"\n\nConversation:\n{convo}"
+    )
+    try:
+        response = client.models.generate_content(model=MODEL, contents=contents)
+        parsed = parse_json(response.text)
+        ins = st.session_state.insights
+        for name, score in parsed.get("skills", {}).items():
+            ins["skills"][name] = max(0.0, min(10.0, float(score)))
+        for title, pct in parsed.get("job_matches", {}).items():
+            ins["jobs"][title] = max(0.0, min(100.0, float(pct)))
+        for item in parsed.get("interests", []):
+            if item not in ins["interests"]:
+                ins["interests"].append(item)
+    except Exception:
+        pass  # if this round fails, the cards just don't change
+
+
 def ask_asper(user_text, contents, system_text):
-    """Show the user's message, get Asper's reply, and show it."""
     st.session_state.messages.append({"role": "user", "content": user_text})
     with st.chat_message("user"):
         st.markdown(user_text)
@@ -181,9 +192,108 @@ def ask_asper(user_text, contents, system_text):
         st.markdown(reply)
 
     st.session_state.messages.append({"role": "assistant", "content": reply})
+    with st.spinner("Updating your snapshot..."):
+        update_insights()
 
 
-# ---------- Sidebar: three tools + reset ----------
+def style_fig(fig, height=340):
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Plus Jakarta Sans, sans-serif", color="#F4EDE2"),
+        margin=dict(l=20, r=20, t=20, b=20),
+        height=height,
+        showlegend=False,
+    )
+    return fig
+
+
+def shift_card(step):
+    st.session_state.card_idx = (st.session_state.card_idx + step) % len(CARD_TITLES)
+
+
+# ---------- Chart cards ----------
+def skill_card(ins):
+    skills = ins["skills"]
+    if len(skills) < 3:
+        st.info("Unlocks once Asper spots at least 3 of your skills. Tell Asper what you're good at.")
+        return
+    names, vals = list(skills.keys()), list(skills.values())
+    fig = go.Figure(go.Scatterpolar(
+        r=vals + vals[:1], theta=names + names[:1], fill="toself",
+        line_color="#FF9F1C", fillcolor="rgba(255,159,28,0.35)",
+    ))
+    fig.update_layout(polar=dict(
+        radialaxis=dict(range=[0, 10], gridcolor="#2E2820"),
+        bgcolor="rgba(0,0,0,0)",
+    ))
+    st.plotly_chart(style_fig(fig), use_container_width=True)
+
+
+def job_card(ins):
+    jobs = ins["jobs"]
+    if not jobs:
+        st.info("Unlocks once you ask about a few job titles. Try the job match check or ask Asper.")
+        return
+    items = sorted(jobs.items(), key=lambda kv: kv[1])
+    titles, pcts = [k for k, _ in items], [v for _, v in items]
+    fig = go.Figure(go.Bar(
+        x=pcts, y=titles, orientation="h", marker_color="#FFD166",
+        text=[f"{int(p)}%" for p in pcts], textposition="outside",
+    ))
+    fig.update_xaxes(range=[0, 115], visible=False)
+    st.plotly_chart(style_fig(fig, height=max(240, 60 * len(titles))), use_container_width=True)
+    st.caption("Estimated fit based on your profile. Not a guarantee.")
+
+
+def progress_card(ins, profile):
+    labels = ["Profile", "Skills", "Job matches", "Interests"]
+    values = [
+        len([v for v in profile.values() if v]) / 6 * 100,
+        min(len(ins["skills"]) / 5, 1) * 100,
+        min(len(ins["jobs"]) / 3, 1) * 100,
+        min(len(ins["interests"]) / 3, 1) * 100,
+    ]
+    fig = go.Figure(go.Bar(
+        x=values, y=labels, orientation="h", marker_color="#FF9F1C",
+        text=[f"{int(v)}%" for v in values], textposition="outside",
+    ))
+    fig.update_xaxes(range=[0, 115], visible=False)
+    st.plotly_chart(style_fig(fig, height=260), use_container_width=True)
+    st.caption("Each bar fills as you share more. Keep chatting to grow your snapshot.")
+
+
+def render_cards():
+    idx = st.session_state.card_idx
+    ins = st.session_state.insights
+    with st.container(border=True):
+        left, mid, right = st.columns([1, 6, 1])
+        left.button("‹", on_click=shift_card, args=(-1,), key="prev_card", use_container_width=True)
+        mid.markdown(
+            f"<div style='text-align:center;font-weight:700;font-size:1.2rem'>{CARD_TITLES[idx]}</div>",
+            unsafe_allow_html=True,
+        )
+        right.button("›", on_click=shift_card, args=(1,), key="next_card", use_container_width=True)
+
+        if idx == 0:
+            skill_card(ins)
+        elif idx == 1:
+            job_card(ins)
+        else:
+            progress_card(ins, st.session_state.profile)
+
+        dots = " ".join("●" if i == idx else "○" for i in range(len(CARD_TITLES)))
+        st.markdown(f"<div style='text-align:center;color:#BDB2A3'>{dots}</div>", unsafe_allow_html=True)
+
+
+# ---------- Layout ----------
+cards_slot = st.container()  # filled at the end, so it shows fresh data
+
+with st.expander("💬 Conversation with Asper", expanded=True):
+    chat_box = st.container(height=420)
+
+# ---------- Sidebar ----------
 with st.sidebar:
     st.markdown("### Your tools")
 
@@ -222,6 +332,14 @@ with st.sidebar:
         st.caption("A step-by-step plan based on your dream job or the posting above.")
         plan_clicked = st.button("Build my plan", type="primary")
 
+    with st.expander("🪜 Ambition ladder", expanded=False):
+        st.caption("Set goals for 1, 3, and 5 years. Asper builds a ladder to reach them.")
+        g1 = st.text_input("Goal in 1 year", key="g1", placeholder="e.g. Land my first analyst job")
+        g3 = st.text_input("Goal in 3 years", key="g3", placeholder="e.g. Senior analyst")
+        g5 = st.text_input("Goal in 5 years", key="g5", placeholder="e.g. Head of analytics")
+        values = st.text_input("What matters to you", key="vals", placeholder="e.g. stability, helping people")
+        ladder_clicked = st.button("Build my ladder", type="primary")
+
     st.divider()
     if st.button("Start a new chat"):
         st.session_state.messages = [
@@ -229,54 +347,66 @@ with st.sidebar:
         ]
         st.rerun()
 
+# ---------- Chat input and actions ----------
+user_input = st.chat_input("Ask Asper anything about your career...")
+pending = st.session_state.pop("pending", None)
 profile = st.session_state.profile
 
-# ---------- Example prompts for first-time users ----------
-if len(st.session_state.messages) == 1:
-    st.markdown("**Not sure where to start? Try one of these:**")
-    cols = st.columns(len(EXAMPLES))
-    for i, (col, example) in enumerate(zip(cols, EXAMPLES)):
-        with col:
-            if st.button(example, key=f"example_{i}", use_container_width=True):
-                st.session_state.pending = example
-                st.rerun()
+with chat_box:
+    if len(st.session_state.messages) == 1:
+        st.markdown("**Not sure where to start? Try one of these:**")
+        cols = st.columns(len(EXAMPLES))
+        for i, (col, example) in enumerate(zip(cols, EXAMPLES)):
+            with col:
+                if st.button(example, key=f"example_{i}", use_container_width=True):
+                    st.session_state.pending = example
+                    st.rerun()
 
-# ---------- Chat history ----------
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
-# ---------- Run a tool or a chat message ----------
-pending = st.session_state.pop("pending", None)
+    if check_clicked:
+        if not st.session_state.posting.strip():
+            st.warning("Paste a job posting in the sidebar first.")
+        else:
+            ask_asper(
+                "Check my match for this job posting.",
+                GAP_PROMPT.format(posting=st.session_state.posting.strip()),
+                build_system_prompt(profile),
+            )
 
-if check_clicked:
-    if not st.session_state.posting.strip():
-        st.warning("Paste a job posting in the sidebar first.")
-    else:
-        ask_asper(
-            "Check my match for this job posting.",
-            GAP_PROMPT.format(posting=st.session_state.posting.strip()),
-            build_system_prompt(profile),
-        )
+    elif plan_clicked:
+        goal = profile.get("Target career", "")
+        posting = st.session_state.posting.strip()
+        if not goal and posting:
+            goal = "the role described in the job posting"
+        if not goal:
+            st.warning("Add a dream job in My profile, or paste a job posting, first.")
+        else:
+            ask_asper(
+                "Build my 90-day plan.",
+                ROADMAP_PROMPT.format(goal=goal, posting=posting or "None provided"),
+                build_system_prompt(profile),
+            )
 
-elif plan_clicked:
-    goal = profile.get("Target career", "")
-    posting = st.session_state.posting.strip()
-    if not goal and posting:
-        goal = "the role described in the job posting"
-    if not goal:
-        st.warning("Add a dream job in My profile, or paste a job posting, first.")
-    else:
-        ask_asper(
-            "Build my 90-day plan.",
-            ROADMAP_PROMPT.format(goal=goal, posting=posting or "None provided"),
-            build_system_prompt(profile),
-        )
+    elif ladder_clicked:
+        if not (g1 or g3 or g5):
+            st.warning("Fill in at least one goal in the Ambition ladder first.")
+        else:
+            ask_asper(
+                "Build my ambition ladder.",
+                LADDER_PROMPT.format(g1=g1 or "not set", g3=g3 or "not set", g5=g5 or "not set",
+                                     values=values or "not specified"),
+                build_system_prompt(profile),
+            )
 
-else:
-    user_input = st.chat_input("Ask Asper anything about your career...") or pending
-    if user_input:
+    elif user_input or pending:
+        text = user_input or pending
         history = "\n".join(
             f"{m['role'].capitalize()}: {m['content']}" for m in st.session_state.messages
-        ) + f"\nUser: {user_input}"
-        ask_asper(user_input, history, build_system_prompt(profile))
+        ) + f"\nUser: {text}"
+        ask_asper(text, history, build_system_prompt(profile))
+
+with cards_slot:
+    render_cards()
