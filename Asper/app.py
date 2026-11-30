@@ -107,52 +107,61 @@ CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-.stApp, .stMarkdown, .stChatMessage, .stTextInput, .stTextArea,
-.stSelectbox, .stButton, .stExpander, [data-testid="stSidebar"] {
+html, body, [class*="css"], .stApp, .stMarkdown, p, label, li, span, h1, h2, h3, h4, button, input, textarea {
     font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
-.stApp { background: #14110E; color: #F4EDE2; }
-[data-testid="stSidebar"] { background: #1C1813; border-right: 1px solid #2E2820; }
-#MainMenu, footer { visibility: hidden; }
+/* Background: warm charcoal with a soft orange glow */
+.stApp {
+    background:
+        radial-gradient(900px circle at 85% -10%, rgba(255,159,28,0.14), transparent 60%),
+        #14110E;
+    color: #F4EDE2;
+}
+#MainMenu, footer, header { visibility: hidden; }
+.block-container { padding-top: 2.5rem; max-width: 880px; }
 
+/* Sidebar */
+[data-testid="stSidebar"] { background: #1A1612; border-right: 1px solid #2A241C; }
+[data-testid="stSidebar"] h3 { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8F8576; }
+
+/* Title block */
 .asper-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 3rem; font-weight: 800; line-height: 1.1; margin-bottom: 0.2rem;
-    letter-spacing: -0.02em;
-    background: linear-gradient(90deg, #FF9F1C, #FFD166);
+    font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em;
+    background: linear-gradient(100deg, #FFB347, #FFD166);
     -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.asper-tagline {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    color: #BDB2A3; font-size: 1.05rem; margin-bottom: 1.2rem; line-height: 1.5;
-}
+.asper-tagline { color: #A89D8E; font-size: 1.05rem; margin: 0.6rem 0 1.8rem; line-height: 1.55; }
 
+/* Buttons */
 .stButton > button {
-    background: #FF9F1C; color: #14110E; border: none; border-radius: 10px;
-    font-weight: 600; transition: background 0.2s ease;
+    background: #FF9F1C; color: #14110E; border: none; border-radius: 999px;
+    font-weight: 700; padding: 0.45rem 1.2rem; transition: all 0.2s ease;
 }
-.stButton > button:hover { background: #FFD166; color: #14110E; border: none; }
+.stButton > button:hover { background: #FFD166; color: #14110E; transform: translateY(-1px); }
 .stButton > button:focus { box-shadow: none; }
 
+/* Expanders as clean rows */
 [data-testid="stExpander"] {
-    background: #221D17; border: 1px solid #2E2820; border-radius: 12px;
+    background: transparent; border: none; border-bottom: 1px solid #2A241C; border-radius: 0;
 }
-[data-testid="stChatMessage"] {
-    background: #1F1B16; border: 1px solid #2E2820; border-radius: 14px;
-    padding: 0.9rem 1rem; line-height: 1.6;
-}
+[data-testid="stExpander"] summary { font-weight: 600; }
+
+/* Inputs */
 textarea, input, [data-baseweb="select"] > div {
-    background: #221D17 !important; color: #F4EDE2 !important;
+    background: #1F1A15 !important; color: #F4EDE2 !important;
+    border: 1px solid #2A241C !important; border-radius: 10px !important;
 }
-[data-testid="stChatInput"] textarea { background: #1F1B16 !important; }
-.stAlert { border-radius: 12px; }
-.stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1,
-.stApp h2, .stApp h3, .stApp h4, .stApp div[data-testid="stMarkdownContainer"] {
-    color: #F4EDE2 !important;
+
+/* Chat bubbles */
+[data-testid="stChatMessage"] {
+    background: transparent; border: none; padding: 0.4rem 0; line-height: 1.65;
 }
-</style>
-"""
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) > div:last-child {
+    background: #1F1A15; border: 1px solid #2A241C; border-radius: 16px; padding: 0.8rem 1rem;
+}
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) > div:last-child {
+    background: rgba(255,159,28,0.12); border-radius: 16px;
 
 st.set_page_config(page_title="Asper", page_icon="🎓", layout="centered")
 st.markdown(CSS, unsafe_allow_html=True)
