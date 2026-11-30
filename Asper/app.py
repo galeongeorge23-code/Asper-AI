@@ -97,6 +97,87 @@ EXAMPLES = [
 
 CARD_TITLES = ["Next move", "Readiness score", "Skill map", "Job match", "Skills spotted", "Your progress"]
 
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"], .stApp, .stMarkdown, p, label, li, span, h1, h2, h3, h4, button, input, textarea {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Background: warm charcoal with a soft orange glow */
+.stApp {
+    background:
+        radial-gradient(900px circle at 85% -10%, rgba(255,159,28,0.14), transparent 60%),
+        #14110E;
+    color: #F4EDE2;
+}
+#MainMenu, footer, header { visibility: hidden; }
+.block-container { padding-top: 2.5rem; max-width: 880px; }
+
+/* Sidebar */
+[data-testid="stSidebar"] { background: #1A1612; border-right: 1px solid #2A241C; }
+[data-testid="stSidebar"] h3 { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8F8576; }
+
+/* Title block */
+.asper-title {
+    font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em;
+    background: linear-gradient(100deg, #FFB347, #FFD166);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.asper-tagline { color: #A89D8E; font-size: 1.05rem; margin: 0.6rem 0 1.8rem; line-height: 1.55; }
+
+/* Buttons */
+.stButton > button {
+    background: #FF9F1C; color: #14110E; border: none; border-radius: 999px;
+    font-weight: 700; padding: 0.45rem 1.2rem; transition: all 0.2s ease;
+}
+.stButton > button:hover { background: #FFD166; color: #14110E; transform: translateY(-1px); }
+.stButton > button:focus { box-shadow: none; }
+
+/* Expanders as clean rows */
+[data-testid="stExpander"] {
+    background: transparent; border: none; border-bottom: 1px solid #2A241C; border-radius: 0;
+}
+[data-testid="stExpander"] summary { font-weight: 600; }
+
+/* Inputs */
+textarea, input, [data-baseweb="select"] > div {
+    background: #1F1A15 !important; color: #F4EDE2 !important;
+    border: 1px solid #2A241C !important; border-radius: 10px !important;
+}
+
+/* Chat bubbles */
+[data-testid="stChatMessage"] {
+    background: transparent; border: none; padding: 0.4rem 0; line-height: 1.65;
+}
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) > div:last-child {
+    background: #1F1A15; border: 1px solid #2A241C; border-radius: 16px; padding: 0.8rem 1rem;
+}
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) > div:last-child {
+    background: rgba(255,159,28,0.12); border-radius: 16px; padding: 0.8rem 1rem;
+}
+[data-testid="stChatInput"] textarea { background: #1F1A15 !important; }
+
+/* Cards: one soft surface, no nested borders */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #1A1612; border: 1px solid #2A241C !important; border-radius: 18px;
+}
+
+/* Conversation panel */
+[data-testid="stExpander"] details { border-radius: 0; }
+
+.stAlert { border-radius: 12px; }
+
+/* Force readable text on every device */
+.stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1,
+.stApp h2, .stApp h3, .stApp h4, .stApp div[data-testid="stMarkdownContainer"] {
+    color: #F4EDE2 !important;
+}
+.stApp .asper-tagline { color: #A89D8E !important; }
+</style>
+"""
+
 CHART_CONFIG = {"staticPlot": True, "displayModeBar": False}
 
 # Quiz: each tap raises the matching skill
