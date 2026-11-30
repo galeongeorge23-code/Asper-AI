@@ -147,6 +147,10 @@ textarea, input, [data-baseweb="select"] > div {
 }
 [data-testid="stChatInput"] textarea { background: #1F1B16 !important; }
 .stAlert { border-radius: 12px; }
+.stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1,
+.stApp h2, .stApp h3, .stApp h4, .stApp div[data-testid="stMarkdownContainer"] {
+    color: #F4EDE2 !important;
+}
 </style>
 """
 
