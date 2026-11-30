@@ -97,6 +97,11 @@ EXAMPLES = [
 
 CARD_TITLES = ["Skill map", "Job match", "Your progress"]
 
+CHART_CONFIG = {
+    "staticPlot": True,        # no zoom, pan, or hover interaction
+    "displayModeBar": False,   # hides the toolbar
+}
+
 # ---------- Styling ----------
 CSS = """
 <style>
@@ -269,7 +274,7 @@ def skill_card(ins):
         radialaxis=dict(range=[0, 10], gridcolor="#2E2820"),
         bgcolor="rgba(0,0,0,0)",
     ))
-    st.plotly_chart(style_fig(fig), use_container_width=True)
+    st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
 
 
 def job_card(ins):
@@ -284,7 +289,7 @@ def job_card(ins):
         text=[f"{int(p)}%" for p in pcts], textposition="outside",
     ))
     fig.update_xaxes(range=[0, 115], visible=False)
-    st.plotly_chart(style_fig(fig, height=max(240, 60 * len(titles))), use_container_width=True)
+    st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
     st.caption("Estimated fit based on your profile. Not a guarantee.")
 
 
@@ -301,7 +306,7 @@ def progress_card(ins, profile):
         text=[f"{int(v)}%" for v in values], textposition="outside",
     ))
     fig.update_xaxes(range=[0, 115], visible=False)
-    st.plotly_chart(style_fig(fig, height=260), use_container_width=True)
+    st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
     st.caption("Each bar fills as you share more. Keep chatting to grow your snapshot.")
 
 
