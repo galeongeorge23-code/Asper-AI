@@ -4,9 +4,9 @@ import streamlit as st
 import plotly.graph_objects as go
 from google import genai
 
-MODEL = "gemini-3.5-flash-lite"  # change here if you need to switch models
+MODEL = "gemini-3.5-flash-lite"
 
-# ---------- API key (works on Streamlit Cloud and your computer) ----------
+# ---------- API key ----------
 try:
     api_key = st.secrets["GEMINI_API_KEY"]
 except Exception:
@@ -95,95 +95,29 @@ EXAMPLES = [
     "I feel stuck and unsure about my job search",
 ]
 
-CARD_TITLES = ["Readiness score", "Skill map", "Job match", "Skills spotted", "Your progress"]
+CARD_TITLES = ["Next move", "Readiness score", "Skill map", "Job match", "Skills spotted", "Your progress"]
 
-CHART_CONFIG = {
-    "staticPlot": True,        # no zoom, pan, or hover interaction
-    "displayModeBar": False,   # hides the toolbar
-}
+CHART_CONFIG = {"staticPlot": True, "displayModeBar": False}
 
-# ---------- Styling ----------
-CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+# Quiz: each tap raises the matching skill
+QUIZ = [
+    ("I'd rather explain a chart than make one.", "Communication", 2),
+    ("I enjoy finding patterns in numbers.", "Excel", 2),
+    ("I like writing up findings clearly.", "Research writing", 2),
+    ("I'd enjoy helping someone solve a problem face to face.", "Helping people", 2),
+    ("I get curious about why people behave the way they do.", "Survey design", 2),
+    ("I like turning messy information into a clear picture.", "Data visualization", 2),
+]
 
-html, body, [class*="css"], .stApp, .stMarkdown, p, label, li, span, h1, h2, h3, h4, button, input, textarea {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-}
+# Badges: name, description, check function
+BADGES = [
+    ("First step", "Saved your profile", lambda p, i: bool(p)),
+    ("Skill spotter", "Asper found 3 or more skills", lambda p, i: len(i["skills"]) >= 3),
+    ("Job explorer", "Asper matched 2 or more job titles", lambda p, i: len(i["jobs"]) >= 2),
+    ("Goal setter", "Filled in an ambition ladder", lambda p, i: bool(st.session_state.get("ladder_done"))),
+]
 
-/* Background: warm charcoal with a soft orange glow */
-.stApp {
-    background:
-        radial-gradient(900px circle at 85% -10%, rgba(255,159,28,0.14), transparent 60%),
-        #14110E;
-    color: #F4EDE2;
-}
-#MainMenu, footer, header { visibility: hidden; }
-.block-container { padding-top: 2.5rem; max-width: 880px; }
-
-/* Sidebar */
-[data-testid="stSidebar"] { background: #1A1612; border-right: 1px solid #2A241C; }
-[data-testid="stSidebar"] h3 { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8F8576; }
-
-/* Title block */
-.asper-title {
-    font-size: 3.4rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em;
-    background: linear-gradient(100deg, #FFB347, #FFD166);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.asper-tagline { color: #A89D8E; font-size: 1.05rem; margin: 0.6rem 0 1.8rem; line-height: 1.55; }
-
-/* Buttons */
-.stButton > button {
-    background: #FF9F1C; color: #14110E; border: none; border-radius: 999px;
-    font-weight: 700; padding: 0.45rem 1.2rem; transition: all 0.2s ease;
-}
-.stButton > button:hover { background: #FFD166; color: #14110E; transform: translateY(-1px); }
-.stButton > button:focus { box-shadow: none; }
-
-/* Expanders as clean rows */
-[data-testid="stExpander"] {
-    background: transparent; border: none; border-bottom: 1px solid #2A241C; border-radius: 0;
-}
-[data-testid="stExpander"] summary { font-weight: 600; }
-
-/* Inputs */
-textarea, input, [data-baseweb="select"] > div {
-    background: #1F1A15 !important; color: #F4EDE2 !important;
-    border: 1px solid #2A241C !important; border-radius: 10px !important;
-}
-
-/* Chat bubbles */
-[data-testid="stChatMessage"] {
-    background: transparent; border: none; padding: 0.4rem 0; line-height: 1.65;
-}
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) > div:last-child {
-    background: #1F1A15; border: 1px solid #2A241C; border-radius: 16px; padding: 0.8rem 1rem;
-}
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) > div:last-child {
-    background: rgba(255,159,28,0.12); border-radius: 16px; padding: 0.8rem 1rem;
-}
-[data-testid="stChatInput"] textarea { background: #1F1A15 !important; }
-
-/* Cards: one soft surface, no nested borders */
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #1A1612; border: 1px solid #2A241C !important; border-radius: 18px;
-}
-
-/* Conversation panel */
-[data-testid="stExpander"] details { border-radius: 0; }
-
-.stAlert { border-radius: 12px; }
-
-/* Force readable text on every device */
-.stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1,
-.stApp h2, .stApp h3, .stApp h4, .stApp div[data-testid="stMarkdownContainer"] {
-    color: #F4EDE2 !important;
-}
-.stApp .asper-tagline { color: #A89D8E !important; }
-</style>
-"""
-
+# ---------- Page setup ----------
 st.set_page_config(page_title="Asper", page_icon="🎓", layout="centered")
 st.markdown(CSS, unsafe_allow_html=True)
 
@@ -200,6 +134,8 @@ defaults = {
     "posting": "",
     "card_idx": 0,
     "insights": {"skills": {}, "jobs": {}, "interests": []},
+    "ladder_done": False,
+    "quiz_step": 0,
     "messages": [
         {"role": "assistant", "content": "Hi! I'm Asper. Are you still exploring what to do next, or do you already have a career in mind?"}
     ],
@@ -228,7 +164,6 @@ def parse_json(text):
 
 
 def update_insights():
-    """Ask the model for structured data so the chart cards can update."""
     recent = st.session_state.messages[-12:]
     convo = "\n".join(f"{m['role']}: {m['content']}" for m in recent)
     contents = (
@@ -247,7 +182,7 @@ def update_insights():
             if item not in ins["interests"]:
                 ins["interests"].append(item)
     except Exception:
-        pass  # if this round fails, the cards just don't change
+        pass
 
 
 def ask_asper(user_text, contents, system_text):
@@ -293,11 +228,43 @@ def shift_card(step):
     st.session_state.card_idx = (st.session_state.card_idx + step) % len(CARD_TITLES)
 
 
+def go_to_card(title):
+    st.session_state.card_idx = CARD_TITLES.index(title)
+
+
+# ---------- Quiz ----------
+def apply_quiz_answer(skill, points):
+    ins = st.session_state.insights
+    ins["skills"][skill] = min(10.0, ins["skills"].get(skill, 0) + points)
+    st.session_state.quiz_step += 1
+
+
+def quiz_card():
+    step = st.session_state.quiz_step
+    if step >= len(QUIZ):
+        st.success("Quiz complete! Your skill map just got a lot clearer.")
+        if st.button("Restart quiz"):
+            st.session_state.quiz_step = 0
+            st.rerun()
+        return
+    statement, skill, points = QUIZ[step]
+    st.progress(step / len(QUIZ), text=f"Question {step + 1} of {len(QUIZ)}")
+    st.markdown(f"#### \u201c{statement}\u201d")
+    st.caption("Tap the button if this sounds like you.")
+    col1, col2 = st.columns(2)
+    if col1.button("This sounds like me", key=f"yes_{step}", use_container_width=True):
+        apply_quiz_answer(skill, points)
+        st.rerun()
+    if col2.button("Not really", key=f"no_{step}", use_container_width=True):
+        st.session_state.quiz_step += 1
+        st.rerun()
+
+
 # ---------- Chart cards ----------
 def skill_card(ins):
     skills = ins["skills"]
     if len(skills) < 3:
-        st.info("Unlocks once Asper spots at least 3 of your skills. Tell Asper what you're good at.")
+        st.info("Unlocks once Asper spots at least 3 of your skills. Try the skill quiz below.")
         return
     names, vals = list(skills.keys()), list(skills.values())
     fig = go.Figure(go.Scatterpolar(
@@ -305,8 +272,7 @@ def skill_card(ins):
         line_color="#FF9F1C", fillcolor="rgba(255,159,28,0.35)",
     ))
     fig.update_layout(polar=dict(
-        radialaxis=dict(range=[0, 10], gridcolor="#2E2820"),
-        bgcolor="rgba(0,0,0,0)",
+        radialaxis=dict(range=[0, 10], gridcolor="#2E2820"), bgcolor="rgba(0,0,0,0)",
     ))
     st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
 
@@ -323,7 +289,7 @@ def job_card(ins):
         text=[f"{int(p)}%" for p in pcts], textposition="outside",
     ))
     fig.update_xaxes(range=[0, 115], visible=False)
-    st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
+    st.plotly_chart(style_fig(fig, height=max(240, 60 * len(titles))), use_container_width=True, config=CHART_CONFIG)
     st.caption("Estimated fit based on your profile. Not a guarantee.")
 
 
@@ -340,46 +306,8 @@ def progress_card(ins, profile):
         text=[f"{int(v)}%" for v in values], textposition="outside",
     ))
     fig.update_xaxes(range=[0, 115], visible=False)
-    st.plotly_chart(style_fig(fig), use_container_width=True, config=CHART_CONFIG)
+    st.plotly_chart(style_fig(fig, height=260), use_container_width=True, config=CHART_CONFIG)
     st.caption("Each bar fills as you share more. Keep chatting to grow your snapshot.")
-
-
-def render_cards():
-    idx = st.session_state.card_idx
-    ins = st.session_state.insights
-    with st.container(border=True):
-        left, mid, right = st.columns([1, 6, 1])
-        left.button("‹", on_click=shift_card, args=(-1,), key="prev_card", use_container_width=True)
-        mid.markdown(
-            f"<div style='text-align:center;font-weight:700;font-size:1.2rem'>{CARD_TITLES[idx]}</div>",
-            unsafe_allow_html=True,
-        )
-        right.button("›", on_click=shift_card, args=(1,), key="next_card", use_container_width=True)
-
-        if idx == 0:
-            skill_card(ins)
-        elif idx == 1:
-            job_card(ins)
-        else:
-            progress_card(ins, st.session_state.profile)
-
-        dots = " ".join("●" if i == idx else "○" for i in range(len(CARD_TITLES)))
-        st.markdown(f"<div style='text-align:center;color:#BDB2A3'>{dots}</div>", unsafe_allow_html=True)
-
-DEMO_PROFILE = {
-    "Degree / major": "BS Psychology",
-    "Graduation status": "Just graduated",
-    "Skills": "Excel, survey design, research writing",
-    "Interests": "helping people, data",
-    "Preferred location": "Manila, or remote",
-    "Target career": "Junior data analyst",
-}
-DEMO_INSIGHTS = {
-    "skills": {"Excel": 7, "Survey design": 6, "Research writing": 8,
-               "Data visualization": 4, "Communication": 7},
-    "jobs": {"Junior data analyst": 72, "UX researcher": 64, "HR assistant": 55},
-    "interests": ["Helping people", "Data", "Research"],
-}
 
 
 def readiness_card(ins):
@@ -392,8 +320,7 @@ def readiness_card(ins):
     best_job = max(jobs) if jobs else 0
     score = round((skill_avg + best_job) / 2)
     fig = go.Figure(go.Indicator(
-        mode="gauge+number",
-        value=score,
+        mode="gauge+number", value=score,
         number={"suffix": "%", "font": {"size": 48}},
         gauge={
             "axis": {"range": [0, 100]},
@@ -419,6 +346,77 @@ def skills_spotted_card(ins):
     st.caption("Asper updates these after every reply.")
 
 
+# ---------- Next move (idea 6) ----------
+def next_move():
+    profile, ins = st.session_state.profile, st.session_state.insights
+    if not profile:
+        return ("Set up your profile", "Tell Asper a bit about your degree and skills so your charts can start.",
+                "My profile", "Open profile")
+    if len(ins["skills"]) < 3:
+        return ("Take the skill quiz", "Tap through six quick statements to build your skill map.",
+                "Skill map", "Go to skill map")
+    if not ins["jobs"]:
+        return ("Check a job match", "Paste a job posting to see how close you are to it.",
+                "Job match", "See job match")
+    return ("Build your 90-day plan", "You have enough data for a step-by-step plan.",
+            "Your progress", "See progress")
+
+
+def render_next_move():
+    title, text, card, button_label = next_move()
+    with st.container(border=True):
+        st.markdown(
+            f"<div style='color:#FFB347;font-size:0.8rem;letter-spacing:0.12em;text-transform:uppercase'>Your next move</div>"
+            f"<div style='font-size:1.4rem;font-weight:800;margin:0.2rem 0'>{title}</div>"
+            f"<div style='color:#A89D8E'>{text}</div>",
+            unsafe_allow_html=True,
+        )
+        st.button(button_label, key="next_move_btn", on_click=go_to_card, args=(card,))
+
+
+# ---------- Badges (idea 4) ----------
+def render_badges():
+    profile, ins = st.session_state.profile, st.session_state.insights
+    earned = [(name, desc) for name, desc, check in BADGES if check(profile, ins)]
+    total = len(BADGES)
+    previous = st.session_state.get("badges_seen", 0)
+    if len(earned) > previous and previous >= 0 and earned:
+        st.balloons()
+    st.session_state.badges_seen = len(earned)
+
+    st.markdown(f"**Badges earned: {len(earned)} of {total}**")
+    chips = ""
+    for name, desc, check in BADGES:
+        unlocked = check(profile, ins)
+        style = ("background:#FF9F1C;color:#14110E;" if unlocked
+                 else "background:transparent;color:#6B6257;border:1px dashed #3A3128;")
+        chips += (f"<span title='{desc}' style='{style}border-radius:999px;padding:6px 14px;"
+                  f"margin:4px;display:inline-block;font-weight:600'>"
+                  f"{'★ ' if unlocked else ''}{name}</span>")
+    st.markdown(chips, unsafe_allow_html=True)
+
+
+# ---------- Ambition path (idea 5) ----------
+def render_ladder_path(g1, g3, g5):
+    steps = [("1 year", g1), ("3 years", g3), ("5 years", g5)]
+    if not any(s for _, s in steps):
+        st.info("Fill in the Ambition ladder in the sidebar to see your path here.")
+        return
+    html = "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap'>"
+    for i, (label, goal) in enumerate(steps):
+        html += (
+            "<div style='flex:1;min-width:150px;background:#221D17;border:1px solid #2A241C;"
+            "border-radius:14px;padding:14px;text-align:center'>"
+            f"<div style='color:#FFB347;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase'>{label}</div>"
+            f"<div style='font-weight:700;margin-top:4px'>{goal or 'Not set'}</div></div>"
+        )
+        if i < len(steps) - 1:
+            html += "<div style='color:#FF9F1C;font-size:1.5rem'>→</div>"
+    html += "</div>"
+    st.markdown(html, unsafe_allow_html=True)
+
+
+# ---------- Cards carousel ----------
 def render_cards():
     ins = st.session_state.insights
     title = CARD_TITLES[st.session_state.card_idx]
@@ -431,10 +429,14 @@ def render_cards():
         )
         right.button("›", on_click=shift_card, args=(1,), key="next_card", use_container_width=True)
 
-        if title == "Readiness score":
+        if title == "Next move":
+            render_next_move()
+        elif title == "Readiness score":
             readiness_card(ins)
         elif title == "Skill map":
             skill_card(ins)
+            with st.expander("Skill quiz: tap to build your map", expanded=len(ins["skills"]) < 3):
+                quiz_card()
         elif title == "Job match":
             job_card(ins)
         elif title == "Skills spotted":
@@ -447,7 +449,9 @@ def render_cards():
 
 
 # ---------- Layout ----------
-cards_slot = st.container()  # filled at the end, so it shows fresh data
+cards_slot = st.container()
+badges_slot = st.container()
+ladder_slot = st.container()
 
 with st.expander("💬 Conversation with Asper", expanded=True):
     chat_box = st.container(height=420)
@@ -499,10 +503,11 @@ with st.sidebar:
         values = st.text_input("What matters to you", key="vals", placeholder="e.g. stability, helping people")
         ladder_clicked = st.button("Build my ladder", type="primary")
 
-        if st.button("▶ Load demo student", type="primary"):
-            st.session_state.profile = dict(DEMO_PROFILE)
-            st.session_state.insights = json.loads(json.dumps(DEMO_INSIGHTS))
-            st.rerun()
+    if st.button("▶ Load demo student", type="primary"):
+        st.session_state.profile = dict(DEMO_PROFILE)
+        st.session_state.insights = json.loads(json.dumps(DEMO_INSIGHTS))
+        st.session_state.badges_seen = 0
+        st.rerun()
 
     st.divider()
     if st.button("Start a new chat"):
@@ -510,6 +515,22 @@ with st.sidebar:
             {"role": "assistant", "content": "Fresh start! What would you like to work on?"}
         ]
         st.rerun()
+
+# ---------- Demo data ----------
+DEMO_PROFILE = {
+    "Degree / major": "BS Psychology",
+    "Graduation status": "Just graduated",
+    "Skills": "Excel, survey design, research writing",
+    "Interests": "helping people, data",
+    "Preferred location": "Manila, or remote",
+    "Target career": "Junior data analyst",
+}
+DEMO_INSIGHTS = {
+    "skills": {"Excel": 7, "Survey design": 6, "Research writing": 8,
+               "Data visualization": 4, "Communication": 7},
+    "jobs": {"Junior data analyst": 72, "UX researcher": 64, "HR assistant": 55},
+    "interests": ["Helping people", "Data", "Research"],
+}
 
 # ---------- Chat input and actions ----------
 user_input = st.chat_input("Ask Asper anything about your career...")
@@ -558,6 +579,7 @@ with chat_box:
         if not (g1 or g3 or g5):
             st.warning("Fill in at least one goal in the Ambition ladder first.")
         else:
+            st.session_state.ladder_done = True
             ask_asper(
                 "Build my ambition ladder.",
                 LADDER_PROMPT.format(g1=g1 or "not set", g3=g3 or "not set", g5=g5 or "not set",
@@ -574,3 +596,10 @@ with chat_box:
 
 with cards_slot:
     render_cards()
+
+with badges_slot:
+    render_badges()
+
+with ladder_slot:
+    st.markdown("#### Your ambition path")
+    render_ladder_path(st.session_state.get("g1", ""), st.session_state.get("g3", ""), st.session_state.get("g5", ""))
